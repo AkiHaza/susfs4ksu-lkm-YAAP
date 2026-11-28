@@ -53,6 +53,12 @@ touch /data/adb/modules/susfs_guard_lkm/early_load
 
 当 SUSFS 规则或原始 kstat 快照必须在模块 post-fs-data 脚本和挂载之前配置时，请启用提前加载。这样可以及时提供 SUSFS 接口，让这些操作在所需的启动阶段执行。如果管理器在公共脚本之前应用 SUSFS 设置，仍需更早的加载阶段。模块只负责加载 LKM，设置由管理器应用。
 
+## 🛠️ YAAP（OnePlus SM8650）
+
+在 GitHub Actions 中运行 **Build YAAP SUSFS LKM**。默认使用 YAAP kernel Release `yaap-kbuild-v1-01f387a4567c-3817e757c5d1`（2026-11-28 发布）：从该 Release tag 检出内核源码，并下载经 `SHA256SUMS` 校验的配置和预构建内核上下文（含生成头文件、`Module.symvers` 与 `vmlinux`），无需在 CI 重编整个内核。modules 代码按 Release manifest 中的提交 SHA 固定，工具链也按 manifest 中的 SHA-256 校验。可在手动运行时指定另一个 YAAP Release tag。完成后下载 `susfs-yaap-<run number>` artifact，其中包含原始 `.ko`、KernelSU 可刷入 ZIP、配置及 Release、源码提交、构建上下文和工具链的溯源信息。
+
+该产物只针对清单中记录的 YAAP kernel 提交、配置和工具链，不是通用 GKI 模块，也不保证适用于其他 YAAP 内核版本或配置。请仅在匹配的内核上测试；CI 的静态检查不能替代设备启动与功能验证。
+
 ## 📚 接口文档
 
 全部 `/proc` 控制节点，见 **[PROC_INTERFACES.md](PROC_INTERFACES.md)**。

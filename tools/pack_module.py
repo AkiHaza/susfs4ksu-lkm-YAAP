@@ -30,9 +30,25 @@ def main():
     ap.add_argument("--tag", required=True, help="release tag, used as the module version")
     ap.add_argument("--out", required=True, help="output ZIP path")
     ap.add_argument("--sha", default="", help="commit the module was built from")
-    ap.add_argument("--run-id", default="", help="build-lkm-ddk workflow run id")
+    ap.add_argument("--run-id", default="", help="workflow run id")
     ap.add_argument("--ddk-images", default="",
                     help="file holding the JSON list of DDK image references (name@sha256:...)")
+    ap.add_argument("--build-workflow", default=".github/workflows/build-ddk.yml",
+                    help="workflow that produced the module")
+    ap.add_argument("--kernel-repo", default="", help="kernel source repository")
+    ap.add_argument("--kernel-ref", default="", help="kernel source branch or commit ref")
+    ap.add_argument("--kernel-commit", default="", help="kernel source commit")
+    ap.add_argument("--kernel-release", default="", help="built kernel release string")
+    ap.add_argument("--modules-repo", default="", help="external kernel modules repository")
+    ap.add_argument("--modules-ref", default="", help="external kernel modules branch or commit ref")
+    ap.add_argument("--modules-commit", default="", help="external kernel modules commit")
+    ap.add_argument("--toolchain", default="", help="kernel toolchain source")
+    ap.add_argument("--toolchain-sha256", default="", help="SHA-256 of the downloaded toolchain archive")
+    ap.add_argument("--yaap-release-tag", default="", help="YAAP kernel GitHub Release tag")
+    ap.add_argument("--yaap-release-manifest-sha256", default="",
+                    help="SHA-256 of the YAAP Release manifest")
+    ap.add_argument("--yaap-context-sha256", default="",
+                    help="SHA-256 of the YAAP kernel build context archive")
     ap.add_argument("--kmi-override", default="",
                     help="force this packaged KMI at install/load time (one of the built KMIs)")
     args = ap.parse_args()
@@ -79,6 +95,27 @@ def main():
         if not isinstance(ddk_images, list):
             raise SystemExit(f"ddk images file is not a JSON list: {args.ddk_images}")
 
+    yaap_values = (args.kernel_repo, args.kernel_ref, args.kernel_commit,
+                   args.kernel_release, args.modules_repo, args.modules_ref,
+                   args.modules_commit, args.toolchain, args.toolchain_sha256,
+                   args.yaap_release_tag, args.yaap_release_manifest_sha256,
+                   args.yaap_context_sha256)
+    if any(yaap_values) and not all(yaap_values):
+        raise SystemExit("YAAP provenance requires kernel/modules repo, ref, commit, kernel release, and toolchain")
+    for label, commit in (("kernel", args.kernel_commit), ("modules", args.modules_commit)):
+        if commit and not re.fullmatch(r"[0-9a-fA-F]{40,64}", commit):
+            raise SystemExit(f"invalid {label} commit: {commit!r}")
+    if args.toolchain_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", args.toolchain_sha256):
+        raise SystemExit(f"invalid toolchain SHA-256: {args.toolchain_sha256!r}")
+    for label, digest in (("YAAP Release manifest", args.yaap_release_manifest_sha256),
+                          ("YAAP build context", args.yaap_context_sha256)):
+        if digest and not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+            raise SystemExit(f"invalid {label} SHA-256: {digest!r}")
+    if args.yaap_release_tag and any(ord(c) < 0x20 for c in args.yaap_release_tag):
+        raise SystemExit("YAAP Release tag must be a single-line value")
+    if any(ord(c) < 0x20 for c in args.build_workflow + args.kernel_release):
+        raise SystemExit("build workflow and kernel release must be single-line values")
+
     provenance = {
         "repository": "https://github.com/inforcqb/susfs4ksu-lkm",
         "tag": args.tag,
@@ -87,13 +124,34 @@ def main():
         # recorded only when the caller supplies them (the host pack test does not).
         "github_sha": args.sha or None,
         "github_run_id": int(args.run_id) if args.run_id.isdigit() else None,
-        "build_workflow": ".github/workflows/build-ddk.yml",
+        "build_workflow": args.build_workflow,
         "ddk_images": ddk_images,
         "architecture": "arm64",
         "supported_kmis": kmis,
         "kmi_override": args.kmi_override or None,
         "assets_sha256": {p.name: sha256(p) for p in kos} | {insmod.name: sha256(insmod)},
     }
+    if all(yaap_values):
+        provenance["kernel"] = {
+            "repo": args.kernel_repo,
+            "ref": args.kernel_ref,
+            "commit": args.kernel_commit,
+            "release": args.kernel_release,
+        }
+        provenance["modules"] = {
+            "repo": args.modules_repo,
+            "ref": args.modules_ref,
+            "commit": args.modules_commit,
+        }
+        provenance["toolchain"] = {
+            "url": args.toolchain,
+            "sha256": args.toolchain_sha256,
+        }
+        provenance["yaap_release"] = {
+            "tag": args.yaap_release_tag,
+            "manifest_sha256": args.yaap_release_manifest_sha256,
+            "build_context_sha256": args.yaap_context_sha256,
+        }
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

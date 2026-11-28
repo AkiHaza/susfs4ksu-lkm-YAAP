@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Host test: pack a module from mock assets and check the ZIP layout."""
+import json
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,54 @@ def main():
                            '"build_workflow": ".github/workflows/build-ddk.yml"',
                            "sha256:" + "0" * 64):
                 assert needle in provenance, (needle, provenance)
+
+        yaap_dir = d / "yaap"
+        yaap_dir.mkdir()
+        (yaap_dir / "susfs_guard_lkm-android17-6.1.ko").write_bytes(b"yaap mock")
+        yaap_out = d / "yaap.zip"
+        subprocess.run([sys.executable, str(ROOT / "tools/pack_module.py"),
+                        "--ko-dir", str(yaap_dir), "--insmod", str(d / "susfs_insmod"),
+                        "--tag", "yaap-test", "--sha", "2" * 40, "--run-id", "12346",
+                        "--build-workflow", ".github/workflows/build-yaap.yml",
+                        "--kernel-repo", "https://github.com/AkiHaza/android_kernel_oneplus_sm8650.git",
+                        "--kernel-ref", "yaap-kbuild-v1-01f387a4567c-3817e757c5d1",
+                        "--kernel-commit", "3" * 40,
+                        "--kernel-release", "6.1.192-android14-11-@01f387a4",
+                        "--modules-repo", "https://github.com/AkiHaza/android_kernel_oneplus_sm8650-modules.git",
+                        "--modules-ref", "seventeen", "--modules-commit", "4" * 40,
+                        "--toolchain", "https://example.invalid/clang.tar.gz",
+                        "--toolchain-sha256", "5" * 64,
+                        "--yaap-release-tag", "yaap-kbuild-v1-01f387a4567c-3817e757c5d1",
+                        "--yaap-release-manifest-sha256", "6" * 64,
+                        "--yaap-context-sha256", "7" * 64,
+                        "--out", str(yaap_out)], check=True)
+        with zipfile.ZipFile(yaap_out) as z:
+            provenance = json.loads(z.read("provenance.json"))
+            assert provenance["build_workflow"] == ".github/workflows/build-yaap.yml"
+            assert provenance["kernel"] == {
+                "repo": "https://github.com/AkiHaza/android_kernel_oneplus_sm8650.git",
+                "ref": "yaap-kbuild-v1-01f387a4567c-3817e757c5d1",
+                "commit": "3" * 40,
+                "release": "6.1.192-android14-11-@01f387a4",
+            }
+            assert provenance["modules"]["commit"] == "4" * 40
+            assert provenance["toolchain"] == {
+                "url": "https://example.invalid/clang.tar.gz",
+                "sha256": "5" * 64,
+            }
+            assert provenance["yaap_release"] == {
+                "tag": "yaap-kbuild-v1-01f387a4567c-3817e757c5d1",
+                "manifest_sha256": "6" * 64,
+                "build_context_sha256": "7" * 64,
+            }
+
+        incomplete = subprocess.run([
+            sys.executable, str(ROOT / "tools/pack_module.py"),
+            "--ko-dir", str(yaap_dir), "--insmod", str(d / "susfs_insmod"),
+            "--tag", "yaap-test", "--kernel-repo", "https://example.invalid/kernel.git",
+            "--out", str(d / "incomplete.zip"),
+        ], capture_output=True, text=True)
+        assert incomplete.returncode != 0 and "YAAP provenance requires" in incomplete.stderr
 
         forced = d / "m-forced.zip"
         subprocess.run([sys.executable, str(ROOT / "tools/pack_module.py"),

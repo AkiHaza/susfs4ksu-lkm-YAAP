@@ -53,6 +53,12 @@ Reboot to apply. Remove that file and reboot to return to normal loading; upgrad
 
 Use early loading when SUSFS rules or original kstat snapshots must be configured before module post-fs-data scripts and mounts. It makes the interface available sooner, so those operations can run at the required boot stage. If the manager applies SUSFS settings before common scripts, an earlier loading stage is still required. The module only loads the LKM; the manager applies settings.
 
+## 🛠️ YAAP (OnePlus SM8650)
+
+Run **Build YAAP SUSFS LKM** from GitHub Actions. The default is YAAP kernel Release `yaap-kbuild-v1-01f387a4567c-3817e757c5d1` (published 2026-11-28): the workflow checks out the kernel source at that Release tag and downloads its SHA256SUMS-verified config and prepared kernel build context, including generated headers, `Module.symvers`, and `vmlinux`. It avoids rebuilding the full kernel. The modules source is pinned to the commit in the Release manifest, and the toolchain archive is checked against its manifest SHA-256. Select another YAAP Release tag when dispatching the workflow to target a different Release. The `susfs-yaap-<run number>` artifact contains the raw `.ko`, a flashable KernelSU ZIP, the kernel config, and provenance for the Release, source commits, build context, and toolchain.
+
+This output is tied to the YAAP kernel commit, config, and toolchain recorded in its manifest. It is not a generic GKI module and is not guaranteed to work with a different YAAP kernel revision or configuration. Test only with the matching kernel; CI's static checks do not replace boot and feature testing on-device.
+
 ## 📚 Interface docs
 
 All `/proc` control nodes: see **[PROC_INTERFACES.en.md](PROC_INTERFACES.en.md)**.
