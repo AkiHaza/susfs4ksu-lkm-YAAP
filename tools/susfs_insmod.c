@@ -48,11 +48,10 @@
  *   * no vermagic "fix" that the kernel did not ask for: the patch runs only after
  *     the kernel itself printed "version magic '...' should be '...'".
  *
- * Build (this is the recipe the CI tools job uses):
+ * Build:
  *
- *   clang --target=aarch64-linux-gnu -O2 -nostdlib -static-pie \
- *         -fno-stack-protector -fno-builtin -fuse-ld=lld -Wl,-e,_start \
- *         -o susfs_insmod tools/susfs_insmod.c
+ * The CI loader uses Android NDK API 21 so bionic supplies the process entry point;
+ * see the tools-ndk job in .github/workflows/build-ddk.yml.
  *
  * Usage: susfs_insmod [-v] <module.ko> [module-params ...]
  * Exit:  0 on a successful load, else the failing syscall's errno (2 for usage).

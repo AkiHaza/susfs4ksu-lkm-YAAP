@@ -115,6 +115,13 @@ jobs:
           dirname "$clang_bin" >> "$GITHUB_PATH"
           "$clang_bin" --version
 
+      - name: Set up Android NDK for the userspace loader
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r26b
+          add-to-path: true
+
       - name: Checkout YAAP Release kernel and modules commits
         env:
           KERNEL_DIR: ${{ runner.temp }}/sm8650
@@ -209,10 +216,11 @@ jobs:
           cp "$GITHUB_WORKSPACE/kernel/susfs_guard_lkm.ko" "$ko_dir/$ko_name"
           cp "$ko_dir/$ko_name" "$dist/$ko_name"
           cp "$YAAP_RELEASE_DIR/yaap-config.txt" "$dist/yaap-config.txt"
-          "$CLANG_BIN/clang" --target=aarch64-linux-gnu -O2 -nostdlib -static-pie \
-            -fno-stack-protector -fno-builtin -fuse-ld=lld -Wl,-e,_start \
-            -o "$dist/susfs_insmod" tools/susfs_insmod.c
+          ndk_cc="${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
+          "$ndk_cc" -O2 -g -mno-outline-atomics -o "$dist/susfs_insmod" tools/susfs_insmod.c
           test "$(readelf -h "$dist/susfs_insmod" | sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p')" = AArch64
+          entry="$(readelf -h "$dist/susfs_insmod" | sed -n 's/^[[:space:]]*Entry point address:[[:space:]]*//p')"
+          test -n "$entry" -a "$entry" != 0x0
           python3 tools/pack_module.py \
             --ko-dir "$ko_dir" --insmod "$dist/susfs_insmod" \
             --tag "$tag" --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
