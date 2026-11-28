@@ -2277,8 +2277,9 @@ static int sus_path_command(const char *val, int *removed_out)
  * parse_args(), and mutex_lock/mutex_unlock are in that table as well - so a loader that left those two
  * at zero would jump to address 0 before susfs_init() could refuse the load.  It is not removable by a
  * local change: the mutex is what orders "cache the value" against "apply the cached value", and the
- * other mutual-exclusion primitives available here (_raw_spin_lock*, __rcu_read_*) are in that table
- * too.  Closing it needs a lock-free publication of the cached value (store, then re-check the ready
+ * other mutual-exclusion primitives available here (__rcu_read_*) are in that table too.  Raw-spin
+ * wrappers are listed only when the target config emits them out of line.  Closing it needs a
+ * lock-free publication of the cached value (store, then re-check the ready
  * flag and apply live), which is a change of its own. */
 static char hide_list_pending[SUS_PATH_LEN + 16];
 static char sus_path_probe_pending[SUS_PATH_LEN];

@@ -30,8 +30,9 @@
  * runs.  In the kCFI builds that covers the whole table; in the LLVM-CFI builds only the ten data
  * entries, so for the branch-reached function imports the loaders and the build-time assertion of
  * every import against the target kernel's System.map are the real defence.
- * Only names present in every variant's import list are listed here - a name a variant does not
- * import would turn this guard itself into a new unresolved symbol. */
+ * Only names present in a variant's import list are listed for that variant; config-dependent names
+ * are guarded below, since a name a variant does not import would turn this guard into a new
+ * unresolved symbol. */
 
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -129,10 +130,18 @@ static const struct susfs_import susfs_imports[] = {
     IMP(mutex_lock),
     IMP(mutex_trylock),
     IMP(mutex_unlock),
+#ifndef CONFIG_INLINE_SPIN_LOCK
     IMP(_raw_spin_lock),
+#endif
+#ifndef CONFIG_INLINE_SPIN_LOCK_IRQSAVE
     IMP(_raw_spin_lock_irqsave),
+#endif
+#ifdef CONFIG_UNINLINE_SPIN_UNLOCK
     IMP(_raw_spin_unlock),
+#endif
+#ifndef CONFIG_INLINE_SPIN_UNLOCK_IRQRESTORE
     IMP(_raw_spin_unlock_irqrestore),
+#endif
     IMP(__rcu_read_lock),
     IMP(__rcu_read_unlock),
     IMP(__put_cred),

@@ -1604,9 +1604,9 @@ static void sus_mount_keep_show_seq(struct seq_file *m)
  * module_param_cb()'s setter runs during load_module()'s parse_args(), i.e. BEFORE susfs_init() has
  * reached susfs_imports_guard() and before this layer is up.  sus_mount_keep_command() is not
  * import-free: committing the list takes the prefix data lock and the rescan walks the
- * mount namespace - and _raw_spin_lock_irqsave is one of the imports the guard's table covers
- * (imports_guard.c), so a loader that left it at zero jumped to address 0 before anything could refuse
- * the load.  The setter therefore validates the shape and caches the raw value, and
+ * mount namespace - and the guard checks _raw_spin_lock_irqsave only when the target config emits it
+ * as an out-of-line import; any required import left at zero can jump to address 0 before anything
+ * can refuse the load.  The setter therefore validates the shape and caches the raw value, and
  * susfs_sus_mount_init() applies it through the same entry point once the guard has passed.
  * mount_keep_ready marks the point after which the setter applies live, and sus_mount_keep_param_lock
  * keeps the two orders from interleaving (the commit replaces the list, so a write landing between
@@ -1618,8 +1618,9 @@ static void sus_mount_keep_show_seq(struct seq_file *m)
  * parse_args(), and mutex_lock/mutex_unlock are in that table as well - so a loader that left those two
  * at zero would jump to address 0 before susfs_init() could refuse the load.  It is not removable by a
  * local change: the mutex is what orders "cache the value" against "apply the cached value", and the
- * other mutual-exclusion primitives available here (_raw_spin_lock*, __rcu_read_*) are in that table
- * too.  Closing it needs a lock-free publication of the cached value (store, then re-check the ready
+ * other mutual-exclusion primitives available here (__rcu_read_*) are in that table too.  Raw-spin
+ * wrappers are listed only when the target config emits them out of line.  Closing it needs a
+ * lock-free publication of the cached value (store, then re-check the ready
  * flag and apply live), which is a change of its own. */
 static char mount_keep_pending[SUS_MOUNT_KEEP_CMDLINE];
 static bool mount_keep_pending_given;
